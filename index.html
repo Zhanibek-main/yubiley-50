@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="kk">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,6 +49,16 @@
   .music.hint{animation:pulse 1.8s ease-in-out infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,164,92,.6)}50%{box-shadow:0 0 0 10px rgba(201,164,92,0)}}
   @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- заставка ---------- */
+  .cover{position:fixed;inset:0;z-index:15;background:var(--bg);background-image:radial-gradient(ellipse at center, rgba(201,164,92,.22), transparent 65%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--gold2);transition:opacity .7s ease, visibility .7s}
+  .cover.gone{opacity:0;visibility:hidden}
+  .cover .env{font-size:64px;animation:float 2.6s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-8px)}}
+  .cover .to{font:italic 500 34px/1.2 'Cormorant Garamond',serif;color:#f6ecd2;margin-top:18px}
+  .cover .txt{font:500 13px 'Montserrat';letter-spacing:.3em;text-transform:uppercase;color:var(--gold);margin-top:14px;line-height:1.7}
+  .cover .btn{background:var(--gold);color:var(--bg);margin-top:34px;padding:16px 34px;font-weight:600;animation:pulse 1.8s ease-in-out infinite}
+  body.locked{overflow:hidden}
 
   /* ---------- первый экран ---------- */
   .hero{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--gold2);padding:80px 10px 40px;position:relative}
@@ -147,12 +157,20 @@
 
 <div class="topbar">
   <div class="lang" role="group" aria-label="Язык">
-    <button type="button" data-lang="ru" class="on">RU</button>
-    <button type="button" data-lang="kz">KZ</button>
+    <button type="button" data-lang="kz" class="on">KZ</button>
+    <button type="button" data-lang="ru">RU</button>
   </div>
   <button type="button" class="music" id="musicBtn" aria-label="Музыка">♪</button>
 </div>
-<audio id="audio" loop preload="none" playsinline></audio>
+<audio id="audio" loop preload="auto" playsinline></audio>
+
+<!-- ============ ЗАСТАВКА: нажатие запускает музыку ============ -->
+<div class="cover" id="cover">
+  <div class="env">💌</div>
+  <div class="to" data-i="coverTo"></div>
+  <div class="txt" data-i="coverTxt"></div>
+  <button type="button" class="btn" id="openBtn" data-i="coverBtn"></button>
+</div>
 
 <!-- ============ 1. ПЕРВЫЙ ЭКРАН ============ -->
 <section class="hero">
@@ -313,6 +331,7 @@ const CONFIG = {
 const T = {
   ru:{
     pre:"Приглашение на юбилей", years:"лет",
+    coverTo:"Дорогой гость!", coverTxt:"Вам приглашение<br>на юбилей", coverBtn:"Открыть приглашение",
     dear:"Дорогие родные и друзья!",
     inviteText:"С большой радостью приглашаем вас разделить с нами особенный день — <b>50-летний юбилей</b>. Ваше присутствие сделает этот праздник по-настоящему тёплым и незабываемым!",
     when:"Когда и где", time:"Начало", place:"Место проведения", map:"Открыть на карте 2GIS",
@@ -339,6 +358,7 @@ const T = {
   },
   kz:{
     pre:"Мерейтойға шақыру", years:"жас",
+    coverTo:"Құрметті қонақ!", coverTxt:"Сізге мерейтойға<br>шақыру", coverBtn:"Шақыруды ашу",
     dear:"Құрметті ағайын-туыс, дос-жарандар!",
     inviteText:"Сіздерді <b>50 жас мерейтойына</b> арналған салтанатты ақ дастарханымыздың қадірлі қонағы болуға шақырамыз! Сіздің қатысуыңыз мерекемізге ерекше шуақ сыйлайды.",
     when:"Қашан және қайда", time:"Басталуы", place:"Тойдың өтетін орны", map:"2GIS картасынан ашу",
@@ -365,7 +385,7 @@ const T = {
   }
 };
 
-let lang = "ru";
+let lang = "kz";
 try { const s = localStorage.getItem("lang"); if (s === "kz" || s === "ru") lang = s; } catch(e){}
 
 const $ = id => document.getElementById(id);
@@ -431,23 +451,25 @@ const photo = $("photo"), img = $("photoImg");
 img.onerror = () => photo.classList.add("nophoto");
 if (CONFIG.photo) img.src = CONFIG.photo; else photo.classList.add("nophoto");
 
-/* музыка: кнопка видна сразу (телефоны не загружают звук заранее) */
+/* музыка */
 const audio = $("audio"), mBtn = $("musicBtn");
+const setPlaying = on => { mBtn.classList.toggle("playing", on); mBtn.textContent = on ? "♫" : "♪"; };
+const playMusic = () => audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
 if (CONFIG.music){
   audio.src = CONFIG.music;
-  mBtn.classList.add("show", "hint");
-  const stop = () => { audio.pause(); mBtn.classList.remove("playing"); mBtn.textContent = "♪"; };
-  mBtn.addEventListener("click", () => {
-    mBtn.classList.remove("hint");
-    if (audio.paused){
-      mBtn.textContent = "…";
-      audio.play()
-        .then(() => { mBtn.classList.add("playing"); mBtn.textContent = "♫"; })
-        .catch(() => { mBtn.textContent = "♪"; });
-    } else stop();
-  });
+  mBtn.classList.add("show");
+  mBtn.addEventListener("click", () => audio.paused ? playMusic() : (audio.pause(), setPlaying(false)));
   audio.addEventListener("error", () => mBtn.classList.remove("show"));
 }
+
+/* заставка: по нажатию открываем приглашение и включаем музыку */
+document.body.classList.add("locked");
+$("openBtn").addEventListener("click", () => {
+  if (CONFIG.music) playMusic();
+  $("cover").classList.add("gone");
+  document.body.classList.remove("locked");
+  window.scrollTo(0, 0);
+});
 
 /* таймер */
 function tick(){
